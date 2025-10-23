@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import OrderScreen from './components/OrderScreen'
+import AdminScreen from './components/AdminScreen'
 import './App.css'
 
 function App() {
@@ -31,10 +32,7 @@ function App() {
         {currentScreen === 'order' ? (
           <OrderScreen />
         ) : (
-          <div className="admin-screen">
-            <h2>관리자 화면</h2>
-            <p>관리자 화면이 여기에 구현됩니다.</p>
-          </div>
+          <AdminScreen />
         )}
       </main>
     </div>

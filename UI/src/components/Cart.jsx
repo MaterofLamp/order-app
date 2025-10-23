@@ -1,6 +1,6 @@
 import './Cart.css'
 
-const Cart = ({ cart, onRemoveItem, onUpdateQuantity, total }) => {
+const Cart = ({ cart, onRemoveItem, onUpdateQuantity, total, onOrder }) => {
 
   // 장바구니 아이템 표시
   const renderCartItem = (item) => {
@@ -75,7 +75,10 @@ const Cart = ({ cart, onRemoveItem, onUpdateQuantity, total }) => {
               </div>
             </div>
             
-            <button className="order-btn">
+            <button 
+              className="order-btn"
+              onClick={onOrder}
+            >
               주문하기
             </button>
           </div>

@@ -101,6 +101,29 @@ const OrderScreen = () => {
     }, 0)
   }
 
+  // 주문하기 버튼 클릭
+  const handleOrder = () => {
+    if (cart.length === 0) {
+      alert('장바구니가 비어있습니다.')
+      return
+    }
+
+    // 주문 데이터 생성
+    const orderData = {
+      items: cart,
+      total: calculateTotal()
+    }
+
+    // 관리자 화면으로 주문 전달
+    if (window.addOrderToAdmin) {
+      window.addOrderToAdmin(orderData)
+      setCart([]) // 장바구니 비우기
+      alert('주문이 접수되었습니다!')
+    } else {
+      alert('관리자 화면이 준비되지 않았습니다.')
+    }
+  }
+
   return (
     <div className="order-screen">
       <div className="menu-section">
@@ -122,6 +145,7 @@ const OrderScreen = () => {
         onRemoveItem={removeFromCart}
         onUpdateQuantity={updateQuantity}
         total={calculateTotal()}
+        onOrder={handleOrder}
       />
     </div>
   )

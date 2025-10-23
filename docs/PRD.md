@@ -176,8 +176,205 @@
 3. **상태 관리**: 주문 접수 → 제조 중 → 제조 완료
 4. **통계 업데이트**: 상태 변경 시 대시보드 통계 자동 업데이트
 
-## 5. 기본 사항
+## 5. 백엔드 개발 요구사항
+
+### 5.1 데이터 모델 설계
+
+#### 5.1.1 Menus 테이블
+커피 메뉴 정보를 저장하는 테이블
+- **id**: 메뉴 고유 ID (Primary Key)
+- **name**: 메뉴 이름 (예: "아메리카노(ICE)", "카페라떼")
+- **description**: 메뉴 설명
+- **price**: 메뉴 가격 (정수, 원 단위)
+- **image**: 메뉴 이미지 경로
+- **stock**: 재고 수량 (정수)
+- **created_at**: 생성 일시
+- **updated_at**: 수정 일시
+
+#### 5.1.2 Options 테이블
+메뉴 옵션 정보를 저장하는 테이블
+- **id**: 옵션 고유 ID (Primary Key)
+- **name**: 옵션 이름 (예: "샷 추가", "시럽 추가")
+- **price**: 옵션 가격 (정수, 원 단위)
+- **menu_id**: 연결된 메뉴 ID (Foreign Key)
+- **created_at**: 생성 일시
+- **updated_at**: 수정 일시
+
+#### 5.1.3 Orders 테이블
+주문 정보를 저장하는 테이블
+- **id**: 주문 고유 ID (Primary Key)
+- **order_time**: 주문 일시
+- **order_items**: 주문 내용 (JSON 형태)
+  - 메뉴 ID, 수량, 선택된 옵션들
+- **total_amount**: 총 주문 금액
+- **status**: 주문 상태 ("received", "inProgress", "completed")
+- **created_at**: 생성 일시
+- **updated_at**: 수정 일시
+
+### 5.2 데이터 스키마를 위한 사용자 흐름
+
+#### 5.2.1 메뉴 표시 흐름
+1. **데이터베이스 조회**: Menus 테이블에서 모든 메뉴 정보 조회
+2. **프런트엔드 전달**: 메뉴 정보를 JSON 형태로 프런트엔드에 전달
+3. **화면 표시**: 주문하기 화면에 메뉴 카드로 표시
+4. **재고 표시**: 관리자 화면에 재고 수량 표시
+
+#### 5.2.2 주문 처리 흐름
+1. **장바구니 구성**: 사용자가 메뉴 선택 및 옵션 선택
+2. **주문 데이터 생성**: 주문 정보를 Orders 테이블에 저장
+3. **재고 차감**: 주문된 메뉴의 재고 수량 자동 차감
+4. **주문 상태 설정**: 기본 상태를 "received"로 설정
+
+#### 5.2.3 주문 관리 흐름
+1. **주문 조회**: Orders 테이블에서 주문 정보 조회
+2. **상태 변경**: 관리자가 주문 상태 변경
+   - "received" → "inProgress" → "completed"
+3. **통계 업데이트**: 상태별 주문 통계 실시간 업데이트
+
+### 5.3 API 설계
+
+#### 5.3.1 메뉴 관련 API
+- **GET /api/menus**: 모든 메뉴 목록 조회
+  - 응답: 메뉴 ID, 이름, 설명, 가격, 이미지, 재고 수량
+- **GET /api/menus/:id**: 특정 메뉴 상세 정보 조회
+- **PUT /api/menus/:id/stock**: 메뉴 재고 수량 수정
+
+#### 5.3.2 옵션 관련 API
+- **GET /api/options**: 모든 옵션 목록 조회
+- **GET /api/options/menu/:menuId**: 특정 메뉴의 옵션 목록 조회
+
+#### 5.3.3 주문 관련 API
+- **POST /api/orders**: 새 주문 생성
+  - 요청: 주문 내용, 총 금액
+  - 응답: 생성된 주문 ID
+- **GET /api/orders**: 모든 주문 목록 조회
+- **GET /api/orders/:id**: 특정 주문 상세 정보 조회
+- **PUT /api/orders/:id/status**: 주문 상태 변경
+- **GET /api/orders/stats**: 주문 통계 조회
+
+#### 5.3.4 관리자 관련 API
+- **GET /api/admin/dashboard**: 관리자 대시보드 데이터 조회
+- **GET /api/admin/inventory**: 재고 현황 조회
+- **PUT /api/admin/inventory/:menuId**: 재고 수량 수정
+
+### 5.4 데이터베이스 스키마 (PostgreSQL)
+
+```sql
+-- Menus 테이블
+CREATE TABLE menus (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price INTEGER NOT NULL,
+    image VARCHAR(255),
+    stock INTEGER DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Options 테이블
+CREATE TABLE options (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    price INTEGER DEFAULT 0,
+    menu_id INTEGER REFERENCES menus(id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Orders 테이블
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    order_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    order_items JSONB NOT NULL,
+    total_amount INTEGER NOT NULL,
+    status VARCHAR(20) DEFAULT 'received',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 인덱스 생성
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_orders_order_time ON orders(order_time);
+CREATE INDEX idx_options_menu_id ON options(menu_id);
+```
+
+### 5.5 API 엔드포인트 상세
+
+#### 5.5.1 메뉴 API
+```
+GET /api/menus
+- 모든 메뉴 목록 조회
+- 응답: { menus: [{ id, name, description, price, image, stock }] }
+
+GET /api/menus/:id
+- 특정 메뉴 상세 정보 조회
+- 응답: { id, name, description, price, image, stock, options }
+
+PUT /api/menus/:id/stock
+- 메뉴 재고 수량 수정
+- 요청: { stock: number }
+- 응답: { success: boolean, message: string }
+```
+
+#### 5.5.2 주문 API
+```
+POST /api/orders
+- 새 주문 생성
+- 요청: { items: [{ menuId, quantity, options }], totalAmount }
+- 응답: { orderId, success: boolean }
+
+GET /api/orders
+- 모든 주문 목록 조회
+- 응답: { orders: [{ id, orderTime, items, totalAmount, status }] }
+
+PUT /api/orders/:id/status
+- 주문 상태 변경
+- 요청: { status: "received" | "inProgress" | "completed" }
+- 응답: { success: boolean }
+```
+
+#### 5.5.3 관리자 API
+```
+GET /api/admin/dashboard
+- 관리자 대시보드 통계 조회
+- 응답: { totalOrders, receivedOrders, inProgressOrders, completedOrders }
+
+GET /api/admin/inventory
+- 재고 현황 조회
+- 응답: { menus: [{ id, name, stock, status }] }
+```
+
+### 5.6 에러 처리 및 응답 형식
+
+#### 5.6.1 표준 응답 형식
+```json
+{
+  "success": true,
+  "data": {},
+  "message": "성공적으로 처리되었습니다.",
+  "timestamp": "2024-01-01T00:00:00Z"
+}
+```
+
+#### 5.6.2 에러 응답 형식
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "유효하지 않은 데이터입니다.",
+    "details": {}
+  },
+  "timestamp": "2024-01-01T00:00:00Z"
+}
+```
+
+## 6. 기본 사항
 - 프런트엔드와 벡엔드를 따로 개발
 - 기본적인 웹 기술만 사용
 - 학습 목적이므로 사용자 인증이나 결제 기능은 제외
 - 메뉴는 커피 메뉴만 있음
+- RESTful API 설계 원칙 준수
+- 데이터베이스 트랜잭션 처리
+- 에러 핸들링 및 로깅 구현
